@@ -1,0 +1,346 @@
+"use client";
+
+import { useEffect, useRef, useState, useCallback } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { User, Loader2, Check, CheckCheck, Edit, Trash2 } from "lucide-react";
+
+type Message = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  read_at: string | null;
+  sender: Array<{
+    id: string;
+    username: string;
+    full_name: string;
+    avatar_url: string | null;
+  }>;
+};
+
+type MessageListProps = {
+  conversationId: string;
+  currentUserId: string;
+};
+
+function formatTime(dateStr: string): string {
+  const date = new Date(dateStr);
+  return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
+
+export function MessageList({ conversationId, currentUserId }: MessageListProps) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const supabase = createClient();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
+  const [editContent, setEditContent] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_privacy_settings").select("read_receipts").eq("user_id", user.id).maybeSingle();
+      if (data) setReadReceiptsEnabled(data.read_receipts);
+    })();
+  }, [supabase]);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
+
+  // Initial fetch - runs once on mount
+  useEffect(() => {
+    let mounted = true;
+    const loadMessages = async () => {
+      setLoading(true);
+      try {
+        const { data } = await supabase
+          .from("messages")
+          .select(
+            `
+            id,
+            conversation_id,
+            sender_id,
+            content,
+             created_at,
+             edited_at,
+             deleted_at,
+             read_at,
+            sender:profiles!messages_sender_id_fkey (
+              id,
+              username,
+              full_name,
+              avatar_url
+            )
+          `
+          )
+          .eq("conversation_id", conversationId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: true });
+
+        if (mounted && data) {
+          setMessages(data as Message[]);
+          // mark incoming unread messages as read
+          const unreadIds = (data as Message[])
+            .filter((m) => m.sender_id !== currentUserId && m.read_at === null)
+            .map((m) => m.id);
+          if (unreadIds.length && readReceiptsEnabled) {
+            await supabase
+              .from("messages")
+              .update({ read_at: new Date().toISOString() })
+              .in("id", unreadIds)
+              .is("read_at", null);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to fetch messages:", error);
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+    loadMessages();
+    return () => {
+      mounted = false;
+    };
+  }, [conversationId, supabase]);
+
+  // Realtime subscription
+  useEffect(() => {
+    channelRef.current = supabase
+      .channel(`messages:${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+         (payload) => {
+           const newMessage = payload.new as Message;
+           if (newMessage.deleted_at) return;
+           setMessages((prev) => {
+             if (prev.some((m) => m.id === newMessage.id)) return prev;
+             return [...prev, newMessage];
+           });
+           if (newMessage.sender_id !== currentUserId && !newMessage.read_at && readReceiptsEnabled) {
+             supabase
+               .from("messages")
+               .update({ read_at: new Date().toISOString() })
+               .eq("id", newMessage.id)
+               .is("read_at", null)
+               .then(() => {});
+           }
+         }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const updatedMessage = payload.new as Message;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === updatedMessage.id ? { ...m, ...updatedMessage } : m))
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const deletedMessage = payload.old as Message;
+          setMessages((prev) => prev.filter((m) => m.id !== deletedMessage.id));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+      }
+    };
+  }, [conversationId, supabase]);
+
+  const startEdit = (message: Message) => {
+    setEditingId(message.id);
+    setEditContent(message.content);
+  };
+
+  const saveEdit = async (messageId: string) => {
+    if (!editContent.trim()) return;
+    try {
+      const { error } = await supabase
+        .from("messages")
+        .update({ content: editContent.trim() })
+        .eq("id", messageId)
+        .eq("sender_id", currentUserId);
+
+      if (error) {
+        console.error("Edit message error:", error);
+        alert("Failed to edit message.");
+      } else {
+        setEditingId(null);
+        setEditContent("");
+      }
+    } catch (error) {
+      console.error("Edit message error:", error);
+      alert("Failed to edit message.");
+    }
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditContent("");
+  };
+
+  const deleteMessage = async (messageId: string) => {
+    if (!confirm("Delete this message?")) return;
+    try {
+      const { error } = await supabase
+        .from("messages")
+        .delete()
+        .eq("id", messageId)
+        .eq("sender_id", currentUserId);
+
+      if (error) {
+        console.error("Delete message error:", error);
+        alert("Failed to delete message.");
+      }
+    } catch (error) {
+      console.error("Delete message error:", error);
+      alert("Failed to delete message.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <Loader2 size={24} className="text-slate-500 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col overflow-y-auto p-4 space-y-4" role="log" aria-live="polite">
+      {messages.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
+          <User size={48} className="text-slate-600 mb-4" />
+          <h3 className="text-lg font-semibold text-white mb-1">No messages yet</h3>
+          <p className="text-slate-500 text-sm">Send the first message to start the conversation</p>
+        </div>
+      ) : (
+        messages.map((message) => {
+          const isOwn = message.sender_id === currentUserId;
+          const isEditing = editingId === message.id;
+
+          return (
+            <div
+              key={message.id}
+              className={`flex ${isOwn ? "justify-end" : "justify-start"} animate-fade-in`}
+            >
+              <div className={`max-w-[70%] ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+                {!isOwn && (
+                  <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 flex-shrink-0">
+                    {message.sender[0]?.avatar_url ? (
+                      <img src={message.sender[0].avatar_url} alt={message.sender[0].username} className="w-full h-full object-cover rounded-full" />
+                    ) : (
+                      <User size={16} className="text-slate-400" />
+                    )}
+                  </div>
+                )}
+                <div className={`relative ${isOwn ? "text-right" : "text-left"}`}>
+                  <div
+                    className={`inline-block px-4 py-2 rounded-2xl ${
+                      isOwn
+                        ? "bg-blue-600 text-white rounded-tr-sm"
+                        : "bg-slate-800 text-white rounded-tl-sm"
+                    }`}
+                  >
+                    {isEditing ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={editContent}
+                          onChange={(e) => setEditContent(e.target.value)}
+                          onKeyDown={(e) => e.key === "Enter" && saveEdit(message.id)}
+                          className="bg-slate-700 border border-slate-600 text-white px-3 py-1 rounded text-sm focus:outline-none focus:border-blue-500"
+                          autoFocus
+                        />
+                        <button onClick={() => saveEdit(message.id)} className="text-blue-400 hover:text-blue-300">
+                          <Check size={16} />
+                        </button>
+                        <button onClick={cancelEdit} className="text-slate-400 hover:text-slate-300">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                        <div className="flex items-center justify-end gap-1 mt-1 text-xs text-slate-400">
+                          <span>{formatTime(message.created_at)}</span>
+                           {isOwn && (
+                             <>
+                               <span className="flex items-center gap-1">
+                                 {message.read_at ? (
+                                   <CheckCheck size={12} className="text-blue-300" />
+                                 ) : (
+                                   <Check size={12} />
+                                 )}
+                                 {message.edited_at && (
+                                   <span className="text-slate-400">Edited</span>
+                                 )}
+                               </span>
+                             </>
+                           )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {isOwn && !isEditing && !message.deleted_at && (
+                    <div className="flex justify-end gap-1 mt-1">
+                      <button
+                        onClick={() => startEdit(message)}
+                        className="text-slate-500 hover:text-slate-300 text-xs p-1 rounded hover:bg-slate-800 transition-colors"
+                        aria-label="Edit message"
+                      >
+                        <Edit size={12} />
+                      </button>
+                      <button
+                        onClick={() => deleteMessage(message.id)}
+                        className="text-slate-500 hover:text-red-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors"
+                        aria-label="Delete message"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })
+      )}
+      <div ref={messagesEndRef} />
+    </div>
+  );
+}
