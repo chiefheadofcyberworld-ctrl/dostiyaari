@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { RealtimeRefresh } from "@/app/_components/realtime-refresh";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -166,7 +167,9 @@ export default async function RequestsPage() {
   const { incoming, outgoing } = await fetchRequests(supabase, user.id);
 
   return (
-    <div className="max-w-4xl mx-auto mt-4 space-y-8">
+    <>
+      <RealtimeRefresh userId={user.id} />
+      <div className="max-w-4xl mx-auto mt-4 space-y-8">
       <div className="bg-slate-900/60 border border-slate-800/60 rounded-3xl p-6">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold text-white">Friend Requests</h1>
@@ -258,5 +261,6 @@ export default async function RequestsPage() {
         )}
       </div>
     </div>
+    </>
   );
 }

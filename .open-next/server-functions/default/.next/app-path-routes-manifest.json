@@ -1,0 +1,20 @@
+{
+  "/(main)/chat/[conversationId]/page": "/chat/[conversationId]",
+  "/(main)/chat/page": "/chat",
+  "/(main)/dashboard/page": "/dashboard",
+  "/(main)/discover/page": "/discover",
+  "/(main)/profile/[username]/page": "/profile/[username]",
+  "/(main)/profile/page": "/profile",
+  "/(main)/requests/page": "/requests",
+  "/(main)/settings/page": "/settings",
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/auth/callback/route": "/auth/callback",
+  "/favicon.ico/route": "/favicon.ico",
+  "/forgot-password/page": "/forgot-password",
+  "/login/page": "/login",
+  "/onboarding/page": "/onboarding",
+  "/page": "/",
+  "/reset-password/page": "/reset-password",
+  "/signup/page": "/signup"
+}

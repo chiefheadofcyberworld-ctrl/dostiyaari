@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Home, Compass, MessageSquare, Users, Settings, User } from "lucide-react";
+import { Home, Compass, MessageSquare, Users, Settings, User, UserCheck } from "lucide-react";
 import { LogoutButton } from "@/app/_components/logout-button";
 import { PresenceProvider } from "@/app/_components/presence-provider";
 import { NotificationBell } from "@/app/_components/notification-bell";
@@ -56,6 +56,10 @@ export default async function DashboardLayout({
           <Link href="/requests" className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-slate-800/30 rounded-xl transition-all">
             <Users size={22} />
             <span className="font-medium">Requests</span>
+          </Link>
+          <Link href="/friends" className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-slate-800/30 rounded-xl transition-all">
+            <UserCheck size={22} />
+            <span className="font-medium">Friends</span>
           </Link>
           <Link href="/chat" className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-slate-800/30 rounded-xl transition-all">
             <MessageSquare size={22} />

@@ -1,0 +1,3 @@
+export const production = {"NEXT_PUBLIC_SUPABASE_URL":"https://dknbqwigsawyktmfwtux.supabase.co","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY":"sb_publishable_HDXA9Lb1YYc64xEYfyE77w_fcugsKEE","NEXT_PUBLIC_TURNSTILE_SITE_KEY":"0x4AAAAAAGIkFrsos71DKd1v","TURNSTILE_SECRET_KEY":"0x4AAAAAAGIkFgnylGgXNuouOfilJyNlDlg"};
+export const development = {"NEXT_PUBLIC_SUPABASE_URL":"https://dknbqwigsawyktmfwtux.supabase.co","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY":"sb_publishable_HDXA9Lb1YYc64xEYfyE77w_fcugsKEE","NEXT_PUBLIC_TURNSTILE_SITE_KEY":"0x4AAAAAAGIkFrsos71DKd1v","TURNSTILE_SECRET_KEY":"0x4AAAAAAGIkFgnylGgXNuouOfilJyNlDlg"};
+export const test = {};

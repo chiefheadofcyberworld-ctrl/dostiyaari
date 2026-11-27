@@ -142,6 +142,10 @@ export async function acceptFriendRequestAction(formData: FormData): Promise<voi
   await acceptFriendRequest({ error: null, success: false }, formData);
 }
 
+export async function rejectFriendRequestAction(formData: FormData): Promise<void> {
+  await rejectFriendRequest({ error: null, success: false }, formData);
+}
+
 export async function cancelFriendRequestAction(formData: FormData): Promise<void> {
   await cancelFriendRequest({ error: null, success: false }, formData);
 }

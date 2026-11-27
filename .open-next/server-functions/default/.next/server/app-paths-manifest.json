@@ -1,0 +1,20 @@
+{
+  "/(main)/chat/[conversationId]/page": "app/(main)/chat/[conversationId]/page.js",
+  "/(main)/chat/page": "app/(main)/chat/page.js",
+  "/(main)/dashboard/page": "app/(main)/dashboard/page.js",
+  "/(main)/discover/page": "app/(main)/discover/page.js",
+  "/(main)/profile/[username]/page": "app/(main)/profile/[username]/page.js",
+  "/(main)/profile/page": "app/(main)/profile/page.js",
+  "/(main)/requests/page": "app/(main)/requests/page.js",
+  "/(main)/settings/page": "app/(main)/settings/page.js",
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/auth/callback/route": "app/auth/callback/route.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/forgot-password/page": "app/forgot-password/page.js",
+  "/login/page": "app/login/page.js",
+  "/onboarding/page": "app/onboarding/page.js",
+  "/page": "app/page.js",
+  "/reset-password/page": "app/reset-password/page.js",
+  "/signup/page": "app/signup/page.js"
+}

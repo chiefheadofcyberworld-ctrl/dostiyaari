@@ -2,7 +2,14 @@ import { createClient } from "@/lib/supabase/server";
 import { User, Search, Clock, CheckCircle, Ban } from "lucide-react";
 import Link from "next/link";
 import { sendFriendRequestAction } from "./actions";
+import { acceptFriendRequestAction, rejectFriendRequestAction, cancelFriendRequestAction } from "@/app/(main)/requests/actions";
+import { PendingButton } from "@/app/_components/pending-button";
+import { RealtimeRefresh } from "@/app/_components/realtime-refresh";
+import { removeFriendAction } from "@/app/(main)/friends/actions";
 import { OnlineDot } from "@/app/_components/online-dot";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type RelationshipState = "none" | "pending_outgoing" | "pending_incoming" | "friends" | "blocked";
 
@@ -10,7 +17,7 @@ async function getRelationshipState(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   targetId: string
-): Promise<RelationshipState> {
+): Promise<{ state: RelationshipState; requestId: string | null }> {
   const [
     { data: outgoingRequest },
     { data: incomingRequest },
@@ -34,8 +41,9 @@ async function getRelationshipState(
       .maybeSingle(),
     supabase
       .from("friendships")
-      .select("id")
+      .select("user_id, friend_id")
       .or(`and(user_id.eq.${userId},friend_id.eq.${targetId}),and(user_id.eq.${targetId},friend_id.eq.${userId})`)
+      .limit(1)
       .maybeSingle(),
     supabase
       .from("user_blocks")
@@ -51,11 +59,11 @@ async function getRelationshipState(
       .maybeSingle(),
   ]);
 
-  if (blockOutgoing || blockIncoming) return "blocked";
-  if (friendship) return "friends";
-  if (outgoingRequest) return "pending_outgoing";
-  if (incomingRequest) return "pending_incoming";
-  return "none";
+  if (blockOutgoing || blockIncoming) return { state: "blocked", requestId: null };
+  if (friendship) return { state: "friends", requestId: null };
+  if (outgoingRequest) return { state: "pending_outgoing", requestId: outgoingRequest.id };
+  if (incomingRequest) return { state: "pending_incoming", requestId: incomingRequest.id };
+  return { state: "none", requestId: null };
 }
 
 function getButtonContent(state: RelationshipState, isSubmitting: boolean) {
@@ -130,17 +138,21 @@ export default async function DiscoverPage({
   const { data: profiles } = await query;
 
   const relationshipMap = new Map<string, RelationshipState>();
+  const requestIdMap = new Map<string, string | null>();
   if (profiles && profiles.length > 0) {
     await Promise.all(
       profiles.map(async (profile) => {
-        const state = await getRelationshipState(supabase, user.id, profile.id);
-        relationshipMap.set(profile.id, state);
+        const res = await getRelationshipState(supabase, user.id, profile.id);
+        relationshipMap.set(profile.id, res.state);
+        requestIdMap.set(profile.id, res.requestId);
       })
     );
   }
 
    return (
-    <div className="max-w-4xl mx-auto mt-4 space-y-8">
+    <>
+      <RealtimeRefresh userId={user.id} />
+      <div className="max-w-4xl mx-auto mt-4 space-y-8">
       {/* Header & Search Bar */}
       <div className="bg-slate-900/60 border border-slate-800/60 rounded-3xl p-8">
         <div className="max-w-xl">
@@ -205,6 +217,38 @@ export default async function DiscoverPage({
                         <input type="hidden" name="receiverId" value={profile.id} />
                         {getButtonContent(state, false)}
                       </form>
+                    ) : state === "pending_outgoing" ? (
+                      <form action={cancelFriendRequestAction} className="mt-3">
+                        <input type="hidden" name="requestId" value={requestIdMap.get(profile.id) || ""} />
+                        <PendingButton className="w-full bg-slate-700 text-slate-300 text-sm font-medium py-2 rounded-lg" pendingLabel="Cancelling...">
+                          Cancel Request
+                        </PendingButton>
+                      </form>
+                    ) : state === "pending_incoming" ? (
+                      <div className="mt-3 flex gap-2">
+                        <form action={acceptFriendRequestAction} className="flex-1">
+                          <input type="hidden" name="requestId" value={requestIdMap.get(profile.id) || ""} />
+                          <PendingButton className="w-full bg-green-600 text-white text-sm font-medium py-2 rounded-lg" pendingLabel="Accepting...">
+                            Accept
+                          </PendingButton>
+                        </form>
+                        <form action={rejectFriendRequestAction} className="flex-1">
+                          <input type="hidden" name="requestId" value={requestIdMap.get(profile.id) || ""} />
+                          <PendingButton className="w-full bg-red-600 text-white text-sm font-medium py-2 rounded-lg" pendingLabel="Rejecting...">
+                            Reject
+                          </PendingButton>
+                        </form>
+                      </div>
+                    ) : state === "friends" ? (
+                      <details className="mt-3">
+                        <summary className="w-full bg-slate-700 text-slate-300 text-sm font-medium py-2 rounded-lg text-center cursor-pointer">Friends</summary>
+                        <form action={removeFriendAction} className="mt-2">
+                          <input type="hidden" name="otherId" value={profile.id} />
+                          <PendingButton className="w-full bg-red-600 text-white text-sm font-medium py-2 rounded-lg" pendingLabel="Removing...">
+                            Remove Friend
+                          </PendingButton>
+                        </form>
+                      </details>
                     ) : (
                       <div className="mt-3">{getButtonContent(state, false)}</div>
                     )}
@@ -227,5 +271,6 @@ export default async function DiscoverPage({
         )}
       </div>
     </div>
+    </>
   );
 }
