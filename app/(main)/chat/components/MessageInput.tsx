@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Send } from "lucide-react";
+import { Send, Lock } from "lucide-react";
 
 type MessageInputProps = {
   onSend: (content: string) => void;
@@ -11,7 +11,12 @@ type MessageInputProps = {
   currentUserId?: string;
 };
 
-export function MessageInput({ onSend, disabled = false, conversationId, currentUserId }: MessageInputProps) {
+export function MessageInput({
+  onSend,
+  disabled = false,
+  conversationId,
+  currentUserId,
+}: MessageInputProps) {
   const [content, setContent] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -19,14 +24,17 @@ export function MessageInput({ onSend, disabled = false, conversationId, current
 
   const supabase = createClient();
 
-  const broadcastTyping = useCallback((isTyping: boolean) => {
-    if (!conversationId || !currentUserId) return;
-    supabase.channel(`typing:${conversationId}`).send({
-      type: "broadcast",
-      event: "typing",
-      payload: { userId: currentUserId, isTyping },
-    });
-  }, [conversationId, currentUserId, supabase]);
+  const broadcastTyping = useCallback(
+    (isTyping: boolean) => {
+      if (!conversationId || !currentUserId) return;
+      supabase.channel(`typing:${conversationId}`).send({
+        type: "broadcast",
+        event: "typing",
+        payload: { userId: currentUserId, isTyping },
+      });
+    },
+    [conversationId, currentUserId, supabase]
+  );
 
   const scheduleStop = useCallback(() => {
     if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -51,7 +59,7 @@ export function MessageInput({ onSend, disabled = false, conversationId, current
         broadcastTyping(false);
       }
     },
-    [content, disabled, onSend, resetHeight]
+    [content, disabled, onSend, resetHeight, broadcastTyping]
   );
 
   const handleKeyDown = useCallback(
@@ -66,19 +74,25 @@ export function MessageInput({ onSend, disabled = false, conversationId, current
         }
       }
     },
-    [content, disabled, onSend, resetHeight]
+    [content, disabled, onSend, resetHeight, broadcastTyping]
   );
 
   const adjustHeight = useCallback(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
+      textareaRef.current.style.height = `${Math.min(
+        textareaRef.current.scrollHeight,
+        120
+      )}px`;
     }
   }, []);
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-slate-800 p-4 bg-slate-950/50">
-      <div className="flex items-end gap-3">
+    <form
+      onSubmit={handleSubmit}
+      className="border-t border-slate-800/80 px-4 py-3 bg-[#161b27]/90 backdrop-blur-xl"
+    >
+      <div className="flex items-end gap-2.5 bg-[#252a36]/80 border border-slate-700/70 rounded-2xl p-2 focus-within:border-blue-500/80 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
         <div className="flex-1 relative">
           <textarea
             ref={textareaRef}
@@ -94,22 +108,39 @@ export function MessageInput({ onSend, disabled = false, conversationId, current
               scheduleStop();
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Type a message..."
+            placeholder="Write a message... (Press Enter to send)"
             disabled={disabled}
             rows={1}
-            className="w-full bg-slate-800/50 border border-slate-700 text-white placeholder-slate-500 rounded-2xl px-4 py-3 resize-none focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all text-sm"
-            style={{ minHeight: "44px", maxHeight: "120px" }}
+            className="w-full bg-transparent text-slate-100 placeholder-slate-500 px-2.5 py-1.5 resize-none focus:outline-none text-sm leading-relaxed"
+            style={{ minHeight: "36px", maxHeight: "120px" }}
             aria-label="Message input"
           />
         </div>
         <button
           type="submit"
           disabled={!content.trim() || disabled}
-          className="flex items-center justify-center w-11 h-11 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/50 disabled:cursor-not-allowed text-white transition-colors"
+          className="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-gradient-to-r from-[#4d8eff] to-[#3131c0] hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-md transition-all active:scale-95"
           aria-label="Send message"
         >
-          <Send size={18} />
+          <Send size={17} />
         </button>
+      </div>
+
+      <div className="flex items-center justify-between px-1.5 pt-1.5 text-[11px] text-slate-500">
+        <span className="inline-flex items-center gap-1">
+          <Lock size={11} className="text-slate-500" />
+          <span>Realtime private conversation on Dostiyaari</span>
+        </span>
+        <span className="hidden sm:inline">
+          <kbd className="px-1.5 py-0.5 rounded bg-[#1b1f2b] border border-slate-800 text-slate-400 font-mono text-[10px]">
+            Enter
+          </kbd>{" "}
+          to send ·{" "}
+          <kbd className="px-1.5 py-0.5 rounded bg-[#1b1f2b] border border-slate-800 text-slate-400 font-mono text-[10px]">
+            Shift+Enter
+          </kbd>{" "}
+          new line
+        </span>
       </div>
     </form>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { User, Loader2, Check, CheckCheck, Edit, Trash2 } from "lucide-react";
+import { User, Loader2, Check, CheckCheck, Edit, Trash2, X } from "lucide-react";
 
 type SenderProfile = {
   id: string;
@@ -30,10 +30,17 @@ type MessageListProps = {
 
 function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
-export function MessageList({ conversationId, currentUserId }: MessageListProps) {
+export function MessageList({
+  conversationId,
+  currentUserId,
+}: MessageListProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
@@ -44,7 +51,9 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) return;
       const { data: members } = await supabase
         .from("conversation_members")
@@ -57,9 +66,9 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
         .from("user_privacy_settings")
         .select("user_id, read_receipts")
         .in("user_id", ids);
-      const enabled = (data || []).every((r: { read_receipts: boolean }) => r.read_receipts !== false);
-      // default enabled if no rows
-      const hasDisabled = (data || []).some((r: { read_receipts: boolean }) => r.read_receipts === false);
+      const hasDisabled = (data || []).some(
+        (r: { read_receipts: boolean }) => r.read_receipts === false
+      );
       setReadReceiptsEnabled(!hasDisabled);
     })();
   }, [conversationId, supabase]);
@@ -74,7 +83,6 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Initial fetch - direct query without risky foreign key join
   useEffect(() => {
     let mounted = true;
     const loadMessages = async () => {
@@ -82,7 +90,9 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
       try {
         const { data: rows, error } = await supabase
           .from("messages")
-          .select("id, conversation_id, sender_id, content, created_at, edited_at, deleted_at, read_at")
+          .select(
+            "id, conversation_id, sender_id, content, created_at, edited_at, deleted_at, read_at"
+          )
           .eq("conversation_id", conversationId)
           .is("deleted_at", null)
           .order("created_at", { ascending: true });
@@ -93,7 +103,9 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
         }
 
         const rawMessages = (rows || []) as Message[];
-        const senderIds = Array.from(new Set(rawMessages.map((m) => m.sender_id)));
+        const senderIds = Array.from(
+          new Set(rawMessages.map((m) => m.sender_id))
+        );
         const profileMap: Record<string, SenderProfile> = {};
 
         if (senderIds.length) {
@@ -114,7 +126,6 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
 
         if (mounted) {
           setMessages(hydrated);
-          // mark incoming unread messages as read
           const unreadIds = hydrated
             .filter((m) => m.sender_id !== currentUserId && m.read_at === null)
             .map((m) => m.id);
@@ -140,7 +151,6 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
     };
   }, [conversationId, currentUserId, readReceiptsEnabled, supabase]);
 
-  // Realtime subscription
   useEffect(() => {
     channelRef.current = supabase
       .channel(`messages:${conversationId}`)
@@ -159,7 +169,11 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
             if (prev.some((m) => m.id === newMessage.id)) return prev;
             return [...prev, newMessage];
           });
-          if (newMessage.sender_id !== currentUserId && !newMessage.read_at && readReceiptsEnabled) {
+          if (
+            newMessage.sender_id !== currentUserId &&
+            !newMessage.read_at &&
+            readReceiptsEnabled
+          ) {
             supabase
               .from("messages")
               .update({ read_at: new Date().toISOString() })
@@ -180,7 +194,9 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
         (payload) => {
           const updatedMessage = payload.new as Message;
           setMessages((prev) =>
-            prev.map((m) => (m.id === updatedMessage.id ? { ...m, ...updatedMessage } : m))
+            prev.map((m) =>
+              m.id === updatedMessage.id ? { ...m, ...updatedMessage } : m
+            )
           );
         }
       )
@@ -260,18 +276,28 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <Loader2 size={24} className="text-slate-500 animate-spin" />
+        <Loader2 size={24} className="text-sky-400 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-y-auto p-4 space-y-4" role="log" aria-live="polite">
+    <div
+      className="flex-1 flex flex-col overflow-y-auto px-4 lg:px-8 py-5 space-y-4"
+      role="log"
+      aria-live="polite"
+    >
       {messages.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-8">
-          <User size={48} className="text-slate-600 mb-4" />
-          <h3 className="text-lg font-semibold text-white mb-1">No messages yet</h3>
-          <p className="text-slate-500 text-sm">Send the first message to start the conversation</p>
+          <div className="w-14 h-14 rounded-2xl bg-[#1b1f2b] border border-slate-800 flex items-center justify-center mb-4">
+            <User size={26} className="text-slate-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-white mb-1">
+            No messages yet
+          </h3>
+          <p className="text-slate-400 text-sm">
+            Send the first message to start the conversation
+          </p>
         </div>
       ) : (
         messages.map((message) => {
@@ -282,11 +308,17 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
           return (
             <div
               key={message.id}
-              className={`flex ${isOwn ? "justify-end" : "justify-start"} animate-fade-in`}
+              className={`flex ${
+                isOwn ? "justify-end" : "justify-start"
+              } animate-fade-in`}
             >
-              <div className={`max-w-[70%] flex items-end gap-2 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+              <div
+                className={`max-w-[82%] sm:max-w-[70%] flex items-end gap-2.5 ${
+                  isOwn ? "flex-row-reverse" : "flex-row"
+                }`}
+              >
                 {!isOwn && (
-                  <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-8 h-8 rounded-full bg-[#1b1f2b] border border-slate-700/80 flex items-center justify-center shrink-0 overflow-hidden mb-0.5">
                     {senderProfile?.avatar_url ? (
                       <img
                         src={senderProfile.avatar_url}
@@ -298,12 +330,13 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
                     )}
                   </div>
                 )}
+
                 <div className={`relative ${isOwn ? "text-right" : "text-left"}`}>
                   <div
-                    className={`inline-block px-4 py-2 rounded-2xl ${
+                    className={`inline-block px-4 py-2.5 rounded-2xl shadow-md ${
                       isOwn
-                        ? "bg-blue-600 text-white rounded-tr-sm"
-                        : "bg-slate-800 text-white rounded-tl-sm"
+                        ? "bg-gradient-to-r from-[#4d8eff] to-[#3131c0] text-white rounded-br-sm"
+                        : "bg-[#252a36] border border-slate-700/60 text-slate-100 rounded-bl-sm"
                     }`}
                   >
                     {isEditing ? (
@@ -312,31 +345,57 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
                           type="text"
                           value={editContent}
                           onChange={(e) => setEditContent(e.target.value)}
-                          onKeyDown={(e) => e.key === "Enter" && saveEdit(message.id)}
-                          className="bg-slate-700 border border-slate-600 text-white px-3 py-1 rounded text-sm focus:outline-none focus:border-blue-500"
+                          onKeyDown={(e) =>
+                            e.key === "Enter" && saveEdit(message.id)
+                          }
+                          className="bg-[#161b27] border border-slate-600 text-white px-3 py-1 rounded-lg text-sm focus:outline-none focus:border-sky-400"
                           autoFocus
                         />
-                        <button onClick={() => saveEdit(message.id)} className="text-blue-400 hover:text-blue-300">
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(message.id)}
+                          aria-label="Save edit"
+                          className="text-sky-300 hover:text-white p-1"
+                        >
                           <Check size={16} />
                         </button>
-                        <button onClick={cancelEdit} className="text-slate-400 hover:text-slate-300">
-                          <Trash2 size={16} />
+                        <button
+                          type="button"
+                          onClick={cancelEdit}
+                          aria-label="Cancel edit"
+                          className="text-slate-300 hover:text-white p-1"
+                        >
+                          <X size={16} />
                         </button>
                       </div>
                     ) : (
                       <>
-                        <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
-                        <div className="flex items-center justify-end gap-1 mt-1 text-xs text-slate-400">
+                        <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
+                          {message.content}
+                        </p>
+                        <div
+                          className={`flex items-center justify-end gap-1 mt-1 text-[11px] ${
+                            isOwn ? "text-blue-100/80" : "text-slate-400"
+                          }`}
+                        >
                           <span>{formatTime(message.created_at)}</span>
                           {isOwn && (
                             <span className="flex items-center gap-1">
-                               {message.read_at ? (
-                                 <CheckCheck size={12} className="text-sky-300" />
-                               ) : (
-                                 <Check size={12} className="text-white/60" />
-                               )}
+                              {message.read_at ? (
+                                <CheckCheck
+                                  size={13}
+                                  className="text-cyan-300"
+                                />
+                              ) : (
+                                <Check
+                                  size={13}
+                                  className="text-white/70"
+                                />
+                              )}
                               {message.edited_at && (
-                                <span className="text-slate-400">Edited</span>
+                                <span className="text-blue-100/75">
+                                  Edited
+                                </span>
                               )}
                             </span>
                           )}
@@ -344,18 +403,21 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
                       </>
                     )}
                   </div>
+
                   {isOwn && !isEditing && !message.deleted_at && (
                     <div className="flex justify-end gap-1 mt-1">
                       <button
+                        type="button"
                         onClick={() => startEdit(message)}
-                        className="text-slate-500 hover:text-slate-300 text-xs p-1 rounded hover:bg-slate-800 transition-colors"
+                        className="text-slate-500 hover:text-slate-200 text-xs p-1 rounded-lg hover:bg-[#1b1f2b] transition-colors"
                         aria-label="Edit message"
                       >
                         <Edit size={12} />
                       </button>
                       <button
+                        type="button"
                         onClick={() => deleteMessage(message.id)}
-                        className="text-slate-500 hover:text-red-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors"
+                        className="text-slate-500 hover:text-rose-400 text-xs p-1 rounded-lg hover:bg-[#1b1f2b] transition-colors"
                         aria-label="Delete message"
                       >
                         <Trash2 size={12} />
