@@ -57,18 +57,17 @@ export default async function ProfilePage() {
     : null;
 
   return (
-    <div className="max-w-5xl mx-auto flex flex-col gap-6 pb-10">
-      {/* Stitch-Style Profile Hero Card */}
-      <section className="w-full rounded-2xl bg-[#111827] border border-slate-800/80 overflow-hidden shadow-2xl">
-        {/* Ambient Gradient Banner */}
-        <div className="relative w-full h-44 sm:h-56 overflow-hidden bg-slate-900">
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-900/80 via-blue-600/35 to-[#090e19]" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_35%,rgba(59,130,246,0.35),transparent_55%),radial-gradient(circle_at_85%_20%,rgba(129,140,248,0.25),transparent_45%)]" />
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-6 pb-12 text-slate-100">
+      {/* Profile Hero Card */}
+      <section className="w-full rounded-3xl bg-[#0e1424]/85 backdrop-blur-xl border border-white/[0.08] overflow-hidden shadow-2xl">
+        <div className="relative w-full h-40 sm:h-52 overflow-hidden bg-gradient-to-r from-blue-950 via-[#0d172e] to-indigo-950">
+          <div className="absolute -top-20 -left-16 w-72 h-72 rounded-full bg-blue-600/20 blur-3xl pointer-events-none" />
+          <div className="absolute -top-10 right-8 w-80 h-56 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
 
           <div className="absolute top-4 right-4 z-10">
             <Link
               href="/settings"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/70 hover:bg-slate-900 backdrop-blur-md border border-slate-700/60 text-slate-200 text-xs font-semibold transition-all"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/75 hover:bg-slate-900 backdrop-blur-md border border-white/10 text-slate-200 text-xs font-semibold transition-all"
             >
               <Settings size={15} className="text-blue-400" />
               <span>Account Settings</span>
@@ -76,13 +75,11 @@ export default async function ProfilePage() {
           </div>
         </div>
 
-        {/* Identity & Stats Dock */}
         <div className="relative px-5 sm:px-8 pb-7 pt-2">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 -mt-16 sm:-mt-20 z-10">
-              {/* Large Avatar Frame */}
-              <div className="relative">
-                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-slate-800 border-4 border-[#111827] shadow-xl flex items-center justify-center">
+            <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 -mt-14 sm:-mt-16 z-10">
+              <div className="relative shrink-0">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-slate-900 border-4 border-[#0e1424] ring-2 ring-blue-500/35 shadow-xl flex items-center justify-center">
                   {data.avatarUrl ? (
                     <img
                       src={data.avatarUrl}
@@ -93,19 +90,18 @@ export default async function ProfilePage() {
                     <User size={40} className="text-slate-400" />
                   )}
                 </div>
-                <span className="absolute bottom-1.5 right-1.5 flex h-4 w-4">
+                <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 ring-2 ring-[#111827]" />
+                  <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 ring-2 ring-[#0e1424]" />
                 </span>
               </div>
 
-              {/* Display Name & Metadata */}
-              <div className="flex flex-col pb-1">
+              <div className="flex flex-col pb-0.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     {data.fullName || "Dostiyaari User"}
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 text-xs font-semibold">
                     <ShieldCheck size={13} /> Member
                   </span>
                 </div>
@@ -127,21 +123,22 @@ export default async function ProfilePage() {
               </div>
             </div>
 
-            {/* Stats Pills */}
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href="/friends"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#090e19] hover:bg-slate-800/80 border border-slate-800 text-sm transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#090e19] hover:bg-slate-800/80 border border-white/[0.08] text-sm transition-colors"
               >
                 <Users size={15} className="text-blue-400" />
                 <span className="font-bold text-white">{friendsCount || 0}</span>
-                <span className="text-slate-400 text-xs font-medium">Friends</span>
+                <span className="text-slate-400 text-xs font-medium">
+                  Friends
+                </span>
               </Link>
 
               {data.username && (
                 <Link
                   href={`/profile/${data.username}`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#090e19] hover:bg-slate-800/80 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#090e19] hover:bg-slate-800/80 border border-white/[0.08] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
                 >
                   <Sparkles size={14} className="text-indigo-400" />
                   <span>Public View</span>
@@ -158,10 +155,8 @@ export default async function ProfilePage() {
         </div>
       </section>
 
-      {/* Existing Live Profile Editor Card */}
-      <section className="rounded-2xl bg-[#111827] border border-slate-800/80 p-5 sm:p-8 shadow-xl">
-        <ProfileEditor profile={data} />
-      </section>
+      {/* Profile Editor Card */}
+      <ProfileEditor profile={data} />
     </div>
   );
 }
