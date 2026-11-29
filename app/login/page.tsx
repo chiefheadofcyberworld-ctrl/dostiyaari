@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { GoogleAuthButton } from "@/app/_components/google-auth-button";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -23,11 +24,16 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sahi type use kiya hai yahan
   const turnstileRef = useRef<TurnstileInstance>(null);
 
   const router = useRouter();
   const supabase = createClient();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlError = params.get("error");
+    if (urlError) setError(urlError);
+  }, []);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -89,7 +95,7 @@ export default function LoginPage() {
         </Link>
 
         <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800 p-8 rounded-3xl shadow-2xl">
-          <div className="text-center mb-8">
+          <div className="text-center mb-6">
             <h1 className="text-3xl font-bold text-white mb-2">
               Welcome Back
             </h1>
@@ -107,6 +113,20 @@ export default function LoginPage() {
               <p>{error}</p>
             </div>
           )}
+
+          {/* Google OAuth Button */}
+          <GoogleAuthButton
+            label="Continue with Google"
+            onError={(msg) => setError(msg || null)}
+          />
+
+          <div className="relative my-6 flex items-center">
+            <div className="flex-grow border-t border-slate-800" />
+            <span className="mx-3 text-xs uppercase tracking-wider text-slate-500">
+              or with email
+            </span>
+            <div className="flex-grow border-t border-slate-800" />
+          </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
             {/* Email */}
@@ -214,7 +234,7 @@ export default function LoginPage() {
           </form>
 
           <p className="text-center text-slate-400 mt-6 text-sm">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link
               href="/signup"
               className="text-blue-400 hover:text-blue-300 font-medium"

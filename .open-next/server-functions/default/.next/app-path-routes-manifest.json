@@ -1,8 +1,10 @@
 {
+  "/(main)/admin/page": "/admin",
   "/(main)/chat/[conversationId]/page": "/chat/[conversationId]",
   "/(main)/chat/page": "/chat",
   "/(main)/dashboard/page": "/dashboard",
   "/(main)/discover/page": "/discover",
+  "/(main)/friends/page": "/friends",
   "/(main)/profile/[username]/page": "/profile/[username]",
   "/(main)/profile/page": "/profile",
   "/(main)/requests/page": "/requests",

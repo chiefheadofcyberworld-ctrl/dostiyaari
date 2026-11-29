@@ -1,10 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { sendFriendRequestAction } from "@/app/(main)/discover/actions";
-import { User, MessageSquare, UserPlus, Clock, CheckCircle, X } from "lucide-react";
+import { User, MessageSquare, UserPlus, Clock, CheckCircle } from "lucide-react";
 import { ShareProfileButton } from "@/app/_components/share-profile-button";
-import { createConversation } from "@/app/(main)/chat/actions";
+import { startDirectChatAction } from "@/app/(main)/chat/actions";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type ProfilePageProps = { params: Promise<{ username: string }> };
 
@@ -29,7 +31,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
   const [{ data: outgoing }, { data: incoming }, { data: friendship }] = await Promise.all([
     supabase.from("friend_requests").select("id").eq("sender_id", user.id).eq("receiver_id", targetId).eq("status", "pending").maybeSingle(),
     supabase.from("friend_requests").select("id").eq("sender_id", targetId).eq("receiver_id", user.id).eq("status", "pending").maybeSingle(),
-    supabase.from("friendships").select("id").or(`and(user_id.eq.${user.id},friend_id.eq.${targetId}),and(user_id.eq.${targetId},friend_id.eq.${user.id})`).maybeSingle(),
+    supabase.from("friendships").select("user_id, friend_id").or(`and(user_id.eq.${user.id},friend_id.eq.${targetId}),and(user_id.eq.${targetId},friend_id.eq.${user.id})`).limit(1).maybeSingle(),
   ]);
 
   // friends count
@@ -78,9 +80,15 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
         <div className="mt-6 flex flex-wrap gap-3">
           <ShareProfileButton username={profile.username} />
           {friendship ? (
-            <Link href={`/chat`} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">
-              Message
-            </Link>
+            <form action={startDirectChatAction}>
+              <input type="hidden" name="otherUserId" value={targetId} />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-2"
+              >
+                <MessageSquare size={14} /> Message
+              </button>
+            </form>
           ) : outgoing ? (
             <span className="px-4 py-2 rounded-xl bg-slate-700 text-slate-300 text-sm font-medium flex items-center gap-2">
               <Clock size={14} /> Request Sent

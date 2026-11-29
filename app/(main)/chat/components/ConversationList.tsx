@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 import { User, MessageSquare } from "lucide-react";
 import { usePresence } from "@/app/_components/presence-provider";
 
@@ -41,150 +41,146 @@ function formatTime(dateStr: string): string {
   const hours = diff / (1000 * 60 * 60);
 
   if (hours < 24) {
-    return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+    return date.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
   }
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function ConversationList({ initialConversations, currentUserId }: ConversationListProps) {
-  const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
-  const [loading, setLoading] = useState(false);
-  const supabase = createClient();
+export function ConversationList({
+  initialConversations,
+  currentUserId,
+}: ConversationListProps) {
+  const [conversations, setConversations] =
+    useState<Conversation[]>(initialConversations);
+  const router = useRouter();
   const { isOnline } = usePresence();
 
   const processedIds = useRef<Set<string>>(new Set());
 
-  const handleNewMessage = useCallback((message: LastMessage) => {
-    if (processedIds.current.has(message.id)) return;
-    processedIds.current.add(message.id);
-    setConversations((prev) => {
-      const existingIndex = prev.findIndex((c) => c.id === message.conversation_id);
-      if (existingIndex >= 0) {
+  useEffect(() => {
+    setConversations(initialConversations);
+  }, [initialConversations]);
+
+  const handleNewMessage = useCallback(
+    (message: LastMessage) => {
+      if (processedIds.current.has(message.id)) return;
+      processedIds.current.add(message.id);
+
+      setConversations((prev) => {
+        const existingIndex = prev.findIndex(
+          (c) => c.id === message.conversation_id
+        );
+
+        if (existingIndex < 0) {
+          router.refresh();
+          return prev;
+        }
+
         const updated = [...prev];
         const conv = updated[existingIndex];
+        const isUnreadIncoming =
+          message.sender_id !== currentUserId && !message.read_at;
+
         updated[existingIndex] = {
           ...conv,
           last_message: message,
           updated_at: message.created_at,
-          unread_count:
-            message.sender_id !== currentUserId
-              ? conv.unread_count + 1
-              : conv.unread_count,
+          unread_count: isUnreadIncoming
+            ? conv.unread_count + 1
+            : conv.unread_count,
         };
-        updated.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
-        return updated;
-      }
-      return prev;
-    });
-  }, [currentUserId]);
 
-  const refreshConversations = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await supabase
-        .from("conversations")
-        .select(
-          `
-          id,
-          updated_at,
-          conversation_members!inner (
-            user_id,
-            profiles!inner (
-              id,
-              username,
-              full_name,
-              avatar_url
-            )
-          ),
-           messages (
-             id,
-             conversation_id,
-             content,
-             created_at,
-             sender_id,
-             edited_at,
-             read_at
-           )
-        `
-        )
-        .eq("conversation_members.user_id", currentUserId)
-        .order("updated_at", { ascending: false });
-
-      if (data) {
-        const formatted = data.map((conv) => {
-          const otherMember = conv.conversation_members.find((m: { user_id: string }) => m.user_id !== currentUserId);
-            const lastMessage = conv.messages[0] || null;
-            const unread_count = (conv.messages as Array<{ sender_id: string; read_at: string | null }>).filter(
-              (m) => m.sender_id !== currentUserId && m.read_at === null
-            ).length;
-            return {
-              id: conv.id,
-              updated_at: conv.updated_at,
-              other_user: otherMember?.profiles[0] || { id: "", username: "", full_name: "", avatar_url: null },
-              last_message: lastMessage,
-              unread_count,
-            };
+        updated.sort((a, b) => {
+          const aTime = a.last_message
+            ? new Date(a.last_message.created_at).getTime()
+            : new Date(a.updated_at).getTime();
+          const bTime = b.last_message
+            ? new Date(b.last_message.created_at).getTime()
+            : new Date(b.updated_at).getTime();
+          return bTime - aTime;
         });
-        setConversations(formatted);
-      }
-    } catch (error) {
-      console.error("Failed to refresh conversations:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentUserId, supabase]);
+
+        return updated;
+      });
+    },
+    [currentUserId, router]
+  );
+
+  const handleMessageUpdate = useCallback(
+    (message: LastMessage) => {
+      setConversations((prev) => {
+        const idx = prev.findIndex((c) => c.id === message.conversation_id);
+        if (idx < 0) return prev;
+
+        const updated = [...prev];
+        const conv = updated[idx];
+
+        const updatedLastMessage =
+          conv.last_message?.id === message.id
+            ? { ...conv.last_message, ...message }
+            : conv.last_message;
+
+        const shouldDecrement =
+          Boolean(message.read_at) && message.sender_id !== currentUserId;
+
+        updated[idx] = {
+          ...conv,
+          last_message: updatedLastMessage,
+          unread_count: shouldDecrement
+            ? Math.max(0, conv.unread_count - 1)
+            : conv.unread_count,
+        };
+
+        return updated;
+      });
+    },
+    [currentUserId]
+  );
 
   useEffect(() => {
-    const channel = supabase
-      .channel("conversation-list-changes")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "conversations",
-        },
-        () => {
-          refreshConversations();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "conversation_members",
-        },
-        (payload) => {
-          if (payload.new.user_id === currentUserId) {
-            refreshConversations();
-          }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-        },
-        (payload) => {
-          handleNewMessage(payload.new as LastMessage);
-        }
-      )
-      .subscribe();
+    const onMessageInsert = (e: Event) => {
+      const customEvent = e as CustomEvent<LastMessage>;
+      if (customEvent.detail) {
+        handleNewMessage(customEvent.detail);
+      }
+    };
+
+    const onMessageUpdate = (e: Event) => {
+      const customEvent = e as CustomEvent<LastMessage>;
+      if (customEvent.detail) {
+        handleMessageUpdate(customEvent.detail);
+      }
+    };
+
+    window.addEventListener("dostiyaari:message-insert", onMessageInsert);
+    window.addEventListener("dostiyaari:message-update", onMessageUpdate);
 
     return () => {
-      supabase.removeChannel(channel);
+      window.removeEventListener("dostiyaari:message-insert", onMessageInsert);
+      window.removeEventListener("dostiyaari:message-update", onMessageUpdate);
     };
-  }, [currentUserId, handleNewMessage, refreshConversations, supabase]);
+  }, [handleNewMessage, handleMessageUpdate]);
+
+  useEffect(() => {
+    const onFocus = () => router.refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [router]);
 
   if (conversations.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
         <MessageSquare size={48} className="text-slate-600 mb-4" />
-        <h3 className="text-lg font-semibold text-white mb-1">No conversations yet</h3>
-        <p className="text-slate-500 text-sm">Start a conversation from the Discover page</p>
+        <h3 className="text-lg font-semibold text-white mb-1">
+          No conversations yet
+        </h3>
+        <p className="text-slate-500 text-sm">
+          Start a conversation from the Discover page
+        </p>
       </div>
     );
   }
@@ -198,45 +194,73 @@ export function ConversationList({ initialConversations, currentUserId }: Conver
           className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-slate-800/50 transition-colors group"
         >
           <div className="relative flex-shrink-0">
-             <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-700">
-               {conv.other_user.avatar_url ? (
-                 <img src={conv.other_user.avatar_url} alt={conv.other_user.username} className="w-full h-full object-cover" />
-               ) : (
-                 <User size={20} className="text-slate-400" />
-               )}
-             </div>
-             {isOnline(conv.other_user.id) && (
-               <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-slate-950 rounded-full" />
-             )}
+            <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-700">
+              {conv.other_user.avatar_url ? (
+                <img
+                  src={conv.other_user.avatar_url}
+                  alt={conv.other_user.username}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <User size={20} className="text-slate-400" />
+              )}
+            </div>
+            {isOnline(conv.other_user.id) && (
+              <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-slate-950 rounded-full" />
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
-               <Link href={`/profile/${conv.other_user.username}`} className="font-medium text-white truncate pr-2 hover:underline">{conv.other_user.full_name || "Dostiyaari User"}</Link>
-              <span className="text-xs text-slate-500 shrink-0">{conv.last_message ? formatTime(conv.last_message.created_at) : ""}</span>
+              <span
+                className={`truncate pr-2 ${
+                  conv.unread_count > 0
+                    ? "font-semibold text-white"
+                    : "font-medium text-white"
+                }`}
+              >
+                {conv.other_user.full_name || "Dostiyaari User"}
+              </span>
+              <span className="text-xs text-slate-500 shrink-0">
+                {conv.last_message
+                  ? formatTime(conv.last_message.created_at)
+                  : ""}
+              </span>
             </div>
             <div className="flex items-center justify-between mt-1">
-              <p className="text-sm text-slate-400 truncate pr-2">
+              <p
+                className={`text-sm truncate pr-2 ${
+                  conv.unread_count > 0
+                    ? "font-semibold text-white"
+                    : "text-slate-400"
+                }`}
+              >
                 {conv.last_message
                   ? conv.last_message.sender_id === currentUserId
                     ? `You: ${conv.last_message.content}`
                     : conv.last_message.content
                   : "No messages yet"}
               </p>
-              {conv.last_message && conv.last_message.sender_id === currentUserId && (
-                <span className="text-slate-500 shrink-0 ml-2">
-                  {conv.last_message.edited_at ? "✓✓" : "✓"}
-                </span>
-              )}
+              {conv.last_message &&
+                conv.last_message.sender_id === currentUserId && (
+                  <span
+                    className={`shrink-0 ml-2 text-xs ${
+                      conv.last_message.read_at
+                        ? "text-sky-400"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    {conv.last_message.read_at ? "✓✓" : "✓"}
+                  </span>
+                )}
               {conv.unread_count > 0 && (
                 <span className="bg-blue-600 text-white text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ml-2">
-                  {conv.unread_count > 9 ? "9+" : conv.unread_count}
+                  {conv.unread_count > 99 ? "99+" : conv.unread_count}
                 </span>
               )}
             </div>
           </div>
         </Link>
       ))}
-      {loading && <div className="px-3 py-2 text-center text-slate-500 text-sm">Loading...</div>}
     </div>
   );
 }

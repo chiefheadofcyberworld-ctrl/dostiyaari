@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 
 type NotificationItem = {
   id: string;
@@ -98,7 +98,6 @@ export function NotificationBell({ userId }: { userId: string }) {
     if (n.type === "friend_request" || n.type === "friend_accepted") {
       router.push("/requests");
     } else if (n.type === "new_message") {
-      // related_id is message id; navigate to inbox (conversation lookup not available client-side)
       router.push("/chat");
     }
   };
@@ -123,16 +122,27 @@ export function NotificationBell({ userId }: { userId: string }) {
           </span>
         )}
       </button>
+
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto bg-slate-900 border border-slate-800 rounded-xl shadow-xl z-50">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div className="fixed right-4 top-16 w-[calc(100vw-2rem)] max-w-sm max-h-96 overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl z-50">
+          <div className="sticky top-0 bg-slate-900/95 backdrop-blur flex items-center justify-between px-4 py-3 border-b border-slate-800 z-10">
             <span className="text-white font-semibold text-sm">Notifications</span>
-            {unreadCount > 0 && (
-              <button onClick={markAllRead} className="text-xs text-blue-400 hover:text-blue-300">
-                Mark all read
+            <div className="flex items-center gap-3">
+              {unreadCount > 0 && (
+                <button onClick={markAllRead} className="text-xs text-blue-400 hover:text-blue-300 font-medium">
+                  Mark all read
+                </button>
+              )}
+              <button
+                onClick={() => setOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+                aria-label="Close notifications"
+              >
+                <X size={16} />
               </button>
-            )}
+            </div>
           </div>
+
           {loading ? (
             <div className="p-4 text-slate-500 text-sm">Loading...</div>
           ) : items.length === 0 ? (

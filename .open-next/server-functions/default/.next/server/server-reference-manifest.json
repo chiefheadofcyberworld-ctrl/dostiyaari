@@ -1,7 +1,11 @@
 {
   "node": {
-    "001e2e877e65c0647916c8264d98fc8d0e22fc9218": {
+    "00b9869ba88e0487e086661a19f0e72f56f28cc09e": {
       "workers": {
+        "app/(main)/admin/page": {
+          "moduleId": 52617,
+          "async": false
+        },
         "app/(main)/chat/[conversationId]/page": {
           "moduleId": 98484,
           "async": false
@@ -15,11 +19,15 @@
           "async": false
         },
         "app/(main)/discover/page": {
-          "moduleId": 71766,
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/friends/page": {
+          "moduleId": 38754,
           "async": false
         },
         "app/(main)/profile/[username]/page": {
-          "moduleId": 41391,
+          "moduleId": 29429,
           "async": false
         },
         "app/(main)/profile/page": {
@@ -38,55 +46,175 @@
       "filename": "app/(main)/actions.ts",
       "exportedName": "logout"
     },
-    "4045d151c027f8121e8190e4de93846e03f7c4fe50": {
+    "409874f5314008283636edaa1d1a5b1f2b95985127": {
       "workers": {
         "app/(main)/chat/[conversationId]/page": {
           "moduleId": 98484,
+          "async": false
+        },
+        "app/(main)/profile/[username]/page": {
+          "moduleId": 29429,
           "async": false
         }
       },
       "filename": "app/(main)/chat/actions.ts",
       "exportedName": "blockUser"
     },
-    "70015835af12e1acb2be53c0a448e7d892634ecc0a": {
+    "703b6ae0a05b563989d9fdf4f920a4aba8b42f9051": {
       "workers": {
         "app/(main)/chat/[conversationId]/page": {
           "moduleId": 98484,
+          "async": false
+        },
+        "app/(main)/profile/[username]/page": {
+          "moduleId": 29429,
           "async": false
         }
       },
       "filename": "app/(main)/chat/actions.ts",
       "exportedName": "reportUser"
     },
-    "40e3fa07abbe37f2b879d330a6591c794438922efa": {
+    "40cbdd903c1d962d2938c4fc3331b2fe891694552a": {
       "workers": {
         "app/(main)/discover/page": {
-          "moduleId": 71766,
+          "moduleId": 92883,
           "async": false
         },
         "app/(main)/profile/[username]/page": {
-          "moduleId": 41391,
+          "moduleId": 29429,
           "async": false
         }
       },
       "filename": "app/(main)/discover/actions.ts",
       "exportedName": "sendFriendRequestAction"
     },
-    "605e9c0c48f28d7cc1486a8d5566321cacf214b3c1": {
+    "60fb71ecb87060f0339ebb751b48aee903e73b6c96": {
       "workers": {
         "app/(main)/discover/page": {
-          "moduleId": 71766,
+          "moduleId": 92883,
           "async": false
         },
         "app/(main)/profile/[username]/page": {
-          "moduleId": 41391,
+          "moduleId": 29429,
           "async": false
         }
       },
       "filename": "app/(main)/discover/actions.ts",
       "exportedName": "sendFriendRequest"
     },
-    "60f51dcf8ffcfdddb5a7c1ce3b372dfa14bbc087a2": {
+    "40ab070bda60d1f9e051220689b7a53e7824cc691f": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "rejectFriendRequestAction"
+    },
+    "40b8ad8e962e2ad52420528c886bf8d224b87e5cf3": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "cancelFriendRequestAction"
+    },
+    "40ffc8de8fc46b56a3a3909a0825c956df876f710a": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "acceptFriendRequestAction"
+    },
+    "603623d547f52b97871debcc06d127f0b9d6ec069a": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "rejectFriendRequest"
+    },
+    "6088549edb155ecb3eb52b35bb8b1ea5f687e49877": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "cancelFriendRequest"
+    },
+    "60d984b33be3b98a90d64736eb54642b86a6a62249": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/requests/page": {
+          "moduleId": 99526,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/requests/actions.ts",
+      "exportedName": "acceptFriendRequest"
+    },
+    "409bf1790224b37ff6731ac03c391fdd2f9a31cee2": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/friends/page": {
+          "moduleId": 38754,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/friends/actions.ts",
+      "exportedName": "removeFriendAction"
+    },
+    "608e965e8c8d06fc4f166f46dc885b26faeecc40d7": {
+      "workers": {
+        "app/(main)/discover/page": {
+          "moduleId": 92883,
+          "async": false
+        },
+        "app/(main)/friends/page": {
+          "moduleId": 38754,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/friends/actions.ts",
+      "exportedName": "removeFriend"
+    },
+    "608b7099f134ca9b65e2564a8d5a25cb5533232a8d": {
       "workers": {
         "app/(main)/profile/page": {
           "moduleId": 40621,
@@ -96,58 +224,12 @@
       "filename": "app/(main)/profile/actions.ts",
       "exportedName": "updateProfile"
     },
-    "4020a642273adad946cd8769e525fe40115d29d382": {
+    "402ab664c993fce67175b263adb36ce7f183fd0af2": {
       "workers": {
-        "app/(main)/requests/page": {
-          "moduleId": 99526,
+        "app/(main)/profile/[username]/page": {
+          "moduleId": 29429,
           "async": false
-        }
-      },
-      "filename": "app/(main)/requests/actions.ts",
-      "exportedName": "acceptFriendRequestAction"
-    },
-    "40810db6c642e8d8058935c13dc1c5dfcb8b5fa02d": {
-      "workers": {
-        "app/(main)/requests/page": {
-          "moduleId": 99526,
-          "async": false
-        }
-      },
-      "filename": "app/(main)/requests/actions.ts",
-      "exportedName": "cancelFriendRequestAction"
-    },
-    "602c5262f52b215fd3dc13b9ec3d981b25d6a188b0": {
-      "workers": {
-        "app/(main)/requests/page": {
-          "moduleId": 99526,
-          "async": false
-        }
-      },
-      "filename": "app/(main)/requests/actions.ts",
-      "exportedName": "acceptFriendRequest"
-    },
-    "6038c672258a47a9f9f94220989fd75c2c08f524d2": {
-      "workers": {
-        "app/(main)/requests/page": {
-          "moduleId": 99526,
-          "async": false
-        }
-      },
-      "filename": "app/(main)/requests/actions.ts",
-      "exportedName": "rejectFriendRequest"
-    },
-    "60c7be23b695992469b169738af58e015356049394": {
-      "workers": {
-        "app/(main)/requests/page": {
-          "moduleId": 99526,
-          "async": false
-        }
-      },
-      "filename": "app/(main)/requests/actions.ts",
-      "exportedName": "cancelFriendRequest"
-    },
-    "40ee706e780a17034d6f92f108fe53b71a5b3e5762": {
-      "workers": {
+        },
         "app/(main)/settings/page": {
           "moduleId": 99348,
           "async": false
@@ -156,7 +238,27 @@
       "filename": "app/(main)/chat/actions.ts",
       "exportedName": "unblockUser"
     },
-    "60c703de463d00a7ac52701d209fe92b34280a3219": {
+    "40bf0a67b01017b034a16bfe992aec09fd44bf2730": {
+      "workers": {
+        "app/(main)/profile/[username]/page": {
+          "moduleId": 29429,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/chat/actions.ts",
+      "exportedName": "startDirectChatAction"
+    },
+    "6029f22db4a2eafb0557f129a2ae34a946cd4ff1f4": {
+      "workers": {
+        "app/(main)/profile/[username]/page": {
+          "moduleId": 29429,
+          "async": false
+        }
+      },
+      "filename": "app/(main)/chat/actions.ts",
+      "exportedName": "createConversation"
+    },
+    "60e9e8ed35f14debb14e62226b2dd439ed29f92557": {
       "workers": {
         "app/onboarding/page": {
           "moduleId": 87210,
@@ -168,5 +270,5 @@
     }
   },
   "edge": {},
-  "encryptionKey": "dKitzGyPhuBkARt1is5wdX/69t8OgRqqkpX+cBt86ks="
+  "encryptionKey": "S4cNXHFuhS4GQJ2EyBfoRu/u2dX+nRtPaO6qJCcQ9Zk="
 }

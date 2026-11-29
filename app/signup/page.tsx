@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Mail, Lock, UserPlus, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 import { Turnstile } from "@marsidev/react-turnstile";
+import { GoogleAuthButton } from "@/app/_components/google-auth-button";
 
-// Yahan humne authentic email providers ki list daali hai
 const ALLOWED_DOMAINS = [
   "gmail.com",
   "yahoo.com",
@@ -26,7 +25,6 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const router = useRouter();
   const supabase = createClient();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -34,30 +32,26 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
 
-    // 1. CAPTCHA Validation (Bot Protection)
     if (!captchaToken) {
       setError("Chief, kripya pehle CAPTCHA verify karein (Checkbox tick karein).");
       setLoading(false);
       return;
     }
 
-    // 2. Email Domain Check (Fake/Bot emails rokne ke liye)
     const emailDomain = email.split("@")[1]?.toLowerCase();
-    
+
     if (!emailDomain || !ALLOWED_DOMAINS.includes(emailDomain)) {
       setError("Chief, kripya sirf authentic email providers (jaise Gmail, Yahoo, Outlook) ka hi use karein. Fake ya temporary emails allowed nahi hain.");
       setLoading(false);
       return;
     }
 
-    // 3. Password Match Check
     if (password !== confirmPassword) {
       setError("Passwords match nahi kar rahe hain, Chief!");
       setLoading(false);
       return;
     }
 
-    // 4. Password Length Check
     if (password.length < 6) {
       setError("Password kam se kam 6 characters ka hona chahiye.");
       setLoading(false);
@@ -68,9 +62,9 @@ export default function SignupPage() {
       email,
       password,
       options: {
-  emailRedirectTo: `${window.location.origin}/auth/callback`,
-  captchaToken: captchaToken,
-},
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        captchaToken: captchaToken,
+      },
     });
 
     if (error) {
@@ -112,7 +106,7 @@ export default function SignupPage() {
         </Link>
 
         <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800 p-8 rounded-3xl shadow-2xl">
-          <div className="text-center mb-8">
+          <div className="text-center mb-6">
             <h1 className="text-3xl font-bold text-white mb-2">Create Account</h1>
             <p className="text-slate-400">Join Dostiyaari and start connecting.</p>
           </div>
@@ -123,6 +117,20 @@ export default function SignupPage() {
               <p>{error}</p>
             </div>
           )}
+
+          {/* Google OAuth Button */}
+          <GoogleAuthButton
+            label="Sign up with Google"
+            onError={(msg) => setError(msg || null)}
+          />
+
+          <div className="relative my-6 flex items-center">
+            <div className="flex-grow border-t border-slate-800" />
+            <span className="mx-3 text-xs uppercase tracking-wider text-slate-500">
+              or with email
+            </span>
+            <div className="flex-grow border-t border-slate-800" />
+          </div>
 
           <form onSubmit={handleSignup} className="space-y-5">
             <div>
@@ -174,7 +182,7 @@ export default function SignupPage() {
             <div className="flex justify-center py-2">
               <Turnstile
                 siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                options={{ theme: "dark" }} // Theme tumhare UI ke hisaab se dark kar diya hai
+                options={{ theme: "dark" }}
                 onSuccess={(token) => setCaptchaToken(token)}
                 onError={() => setError("CAPTCHA load nahi ho paya. Kripya page refresh karein.")}
                 onExpire={() => setCaptchaToken(undefined)}

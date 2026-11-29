@@ -4,6 +4,13 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { User, Loader2, Check, CheckCheck, Edit, Trash2 } from "lucide-react";
 
+type SenderProfile = {
+  id: string;
+  username: string;
+  full_name: string;
+  avatar_url: string | null;
+};
+
 type Message = {
   id: string;
   conversation_id: string;
@@ -13,12 +20,7 @@ type Message = {
   edited_at: string | null;
   deleted_at: string | null;
   read_at: string | null;
-  sender: Array<{
-    id: string;
-    username: string;
-    full_name: string;
-    avatar_url: string | null;
-  }>;
+  sender?: SenderProfile | null;
 };
 
 type MessageListProps = {
@@ -39,14 +41,29 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
   const [editContent, setEditContent] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase.from("user_privacy_settings").select("read_receipts").eq("user_id", user.id).maybeSingle();
-      if (data) setReadReceiptsEnabled(data.read_receipts);
+      const { data: members } = await supabase
+        .from("conversation_members")
+        .select("user_id")
+        .eq("conversation_id", conversationId)
+        .neq("user_id", user.id);
+      const otherId = members?.[0]?.user_id;
+      const ids = [user.id, otherId].filter(Boolean) as string[];
+      const { data } = await supabase
+        .from("user_privacy_settings")
+        .select("user_id, read_receipts")
+        .in("user_id", ids);
+      const enabled = (data || []).every((r: { read_receipts: boolean }) => r.read_receipts !== false);
+      // default enabled if no rows
+      const hasDisabled = (data || []).some((r: { read_receipts: boolean }) => r.read_receipts === false);
+      setReadReceiptsEnabled(!hasDisabled);
     })();
-  }, [supabase]);
+  }, [conversationId, supabase]);
+
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -57,40 +74,48 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Initial fetch - runs once on mount
+  // Initial fetch - direct query without risky foreign key join
   useEffect(() => {
     let mounted = true;
     const loadMessages = async () => {
       setLoading(true);
       try {
-        const { data } = await supabase
+        const { data: rows, error } = await supabase
           .from("messages")
-          .select(
-            `
-            id,
-            conversation_id,
-            sender_id,
-            content,
-             created_at,
-             edited_at,
-             deleted_at,
-             read_at,
-            sender:profiles!messages_sender_id_fkey (
-              id,
-              username,
-              full_name,
-              avatar_url
-            )
-          `
-          )
+          .select("id, conversation_id, sender_id, content, created_at, edited_at, deleted_at, read_at")
           .eq("conversation_id", conversationId)
           .is("deleted_at", null)
           .order("created_at", { ascending: true });
 
-        if (mounted && data) {
-          setMessages(data as Message[]);
+        if (error) {
+          console.error("Failed to fetch messages:", error);
+          return;
+        }
+
+        const rawMessages = (rows || []) as Message[];
+        const senderIds = Array.from(new Set(rawMessages.map((m) => m.sender_id)));
+        const profileMap: Record<string, SenderProfile> = {};
+
+        if (senderIds.length) {
+          const { data: profiles } = await supabase
+            .from("profiles")
+            .select("id, username, full_name, avatar_url")
+            .in("id", senderIds);
+
+          (profiles || []).forEach((p: SenderProfile) => {
+            profileMap[p.id] = p;
+          });
+        }
+
+        const hydrated = rawMessages.map((m) => ({
+          ...m,
+          sender: profileMap[m.sender_id] || null,
+        }));
+
+        if (mounted) {
+          setMessages(hydrated);
           // mark incoming unread messages as read
-          const unreadIds = (data as Message[])
+          const unreadIds = hydrated
             .filter((m) => m.sender_id !== currentUserId && m.read_at === null)
             .map((m) => m.id);
           if (unreadIds.length && readReceiptsEnabled) {
@@ -113,7 +138,7 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
     return () => {
       mounted = false;
     };
-  }, [conversationId, supabase]);
+  }, [conversationId, currentUserId, readReceiptsEnabled, supabase]);
 
   // Realtime subscription
   useEffect(() => {
@@ -127,22 +152,22 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
           table: "messages",
           filter: `conversation_id=eq.${conversationId}`,
         },
-         (payload) => {
-           const newMessage = payload.new as Message;
-           if (newMessage.deleted_at) return;
-           setMessages((prev) => {
-             if (prev.some((m) => m.id === newMessage.id)) return prev;
-             return [...prev, newMessage];
-           });
-           if (newMessage.sender_id !== currentUserId && !newMessage.read_at && readReceiptsEnabled) {
-             supabase
-               .from("messages")
-               .update({ read_at: new Date().toISOString() })
-               .eq("id", newMessage.id)
-               .is("read_at", null)
-               .then(() => {});
-           }
-         }
+        (payload) => {
+          const newMessage = payload.new as Message;
+          if (newMessage.deleted_at) return;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMessage.id)) return prev;
+            return [...prev, newMessage];
+          });
+          if (newMessage.sender_id !== currentUserId && !newMessage.read_at && readReceiptsEnabled) {
+            supabase
+              .from("messages")
+              .update({ read_at: new Date().toISOString() })
+              .eq("id", newMessage.id)
+              .is("read_at", null)
+              .then(() => {});
+          }
+        }
       )
       .on(
         "postgres_changes",
@@ -179,7 +204,7 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
         supabase.removeChannel(channelRef.current);
       }
     };
-  }, [conversationId, supabase]);
+  }, [conversationId, currentUserId, readReceiptsEnabled, supabase]);
 
   const startEdit = (message: Message) => {
     setEditingId(message.id);
@@ -252,17 +277,22 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
         messages.map((message) => {
           const isOwn = message.sender_id === currentUserId;
           const isEditing = editingId === message.id;
+          const senderProfile = message.sender || null;
 
           return (
             <div
               key={message.id}
               className={`flex ${isOwn ? "justify-end" : "justify-start"} animate-fade-in`}
             >
-              <div className={`max-w-[70%] ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+              <div className={`max-w-[70%] flex items-end gap-2 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
                 {!isOwn && (
-                  <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 flex-shrink-0">
-                    {message.sender[0]?.avatar_url ? (
-                      <img src={message.sender[0].avatar_url} alt={message.sender[0].username} className="w-full h-full object-cover rounded-full" />
+                  <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
+                    {senderProfile?.avatar_url ? (
+                      <img
+                        src={senderProfile.avatar_url}
+                        alt={senderProfile.username || "User"}
+                        className="w-full h-full object-cover rounded-full"
+                      />
                     ) : (
                       <User size={16} className="text-slate-400" />
                     )}
@@ -298,20 +328,18 @@ export function MessageList({ conversationId, currentUserId }: MessageListProps)
                         <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
                         <div className="flex items-center justify-end gap-1 mt-1 text-xs text-slate-400">
                           <span>{formatTime(message.created_at)}</span>
-                           {isOwn && (
-                             <>
-                               <span className="flex items-center gap-1">
-                                 {message.read_at ? (
-                                   <CheckCheck size={12} className="text-blue-300" />
-                                 ) : (
-                                   <Check size={12} />
-                                 )}
-                                 {message.edited_at && (
-                                   <span className="text-slate-400">Edited</span>
-                                 )}
-                               </span>
-                             </>
-                           )}
+                          {isOwn && (
+                            <span className="flex items-center gap-1">
+                               {message.read_at ? (
+                                 <CheckCheck size={12} className="text-sky-300" />
+                               ) : (
+                                 <Check size={12} className="text-white/60" />
+                               )}
+                              {message.edited_at && (
+                                <span className="text-slate-400">Edited</span>
+                              )}
+                            </span>
+                          )}
                         </div>
                       </>
                     )}

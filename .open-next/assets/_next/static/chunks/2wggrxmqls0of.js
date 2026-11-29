@@ -1,1 +1,0 @@
-(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,45207,e=>{"use strict";var n=e.i(43476),l=e.i(37079);e.s(["OnlineDot",0,function({userId:e}){let{isOnline:s}=(0,l.usePresence)();return s(e)?(0,n.jsx)("span",{className:"inline-block w-2.5 h-2.5 bg-green-500 rounded-full ml-2"}):null}])}]);

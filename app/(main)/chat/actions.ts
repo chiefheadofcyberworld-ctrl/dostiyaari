@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 export type CreateConversationState = {
   error: string | null;
@@ -60,6 +61,16 @@ export async function createConversation(
 
   return { error: null, conversationId: conversationId as string };
 }
+
+export async function startDirectChatAction(formData: FormData): Promise<void> {
+  const res = await createConversation({ error: null, conversationId: null }, formData);
+  console.log("[chat-diag] startDirectChatAction result:", JSON.stringify(res));
+  if (res.conversationId) {
+    redirect(`/chat/${res.conversationId}`);
+  }
+  redirect("/chat");
+}
+
 export async function blockUser(blockedId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -88,4 +99,3 @@ export async function reportUser(reportedId: string, reason: string, details?: s
   if (error) return { error: error.message };
   return { success: true };
 }
-

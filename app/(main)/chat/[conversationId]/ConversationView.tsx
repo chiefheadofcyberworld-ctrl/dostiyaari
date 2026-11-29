@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MessageList } from "../components/MessageList";
 import { MessageInput } from "../components/MessageInput";
@@ -24,12 +24,62 @@ export function ConversationView({ conversationId, currentUserId, otherUser }: C
   const supabase = createClient();
   const { isOnline } = usePresence();
   const online = isOnline(otherUser.id);
+
+  const markRead = useCallback(async () => {
+    await supabase
+      .from("messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("conversation_id", conversationId)
+      .neq("sender_id", currentUserId)
+      .is("read_at", null);
+  }, [conversationId, currentUserId, supabase]);
+
+  useEffect(() => {
+    markRead();
+    const channel = supabase
+      .channel(`read-${conversationId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+        (payload) => {
+          const msg = payload.new as { sender_id: string };
+          if (msg.sender_id !== currentUserId) markRead();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [conversationId, currentUserId, markRead, supabase]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState("spam");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
+  const [isTypingOther, setIsTypingOther] = useState(false);
+  const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const channel = supabase.channel(`typing:${conversationId}`);
+    channel.on("broadcast", { event: "typing" }, (payload) => {
+      const p = payload.payload as { userId: string; isTyping: boolean };
+      if (p.userId === currentUserId) return;
+      if (p.isTyping) {
+        setIsTypingOther(true);
+        if (typingTimeout.current) clearTimeout(typingTimeout.current);
+        typingTimeout.current = setTimeout(() => setIsTypingOther(false), 3000);
+      } else {
+        setIsTypingOther(false);
+        if (typingTimeout.current) clearTimeout(typingTimeout.current);
+      }
+    });
+    channel.subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+      if (typingTimeout.current) clearTimeout(typingTimeout.current);
+    };
+  }, [conversationId, currentUserId, supabase]);
 
   const handleBlock = async () => {
     setBusy(true);
@@ -67,29 +117,48 @@ export function ConversationView({ conversationId, currentUserId, otherUser }: C
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full min-h-0 bg-[#080d18]">
-      {/* Chat Header */}
-      <header className="flex items-center gap-3 px-4 py-3 border-b border-slate-800 bg-slate-950/80 sticky top-0 z-10">
-        <Link href="/chat" className="p-2 rounded-lg hover:bg-slate-800 transition-colors">
+    <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-[#080d18]">
+      {/* Fixed Pinned Chat Header (Telegram / WhatsApp style) */}
+      <header className="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-slate-800/80 bg-slate-900/95 backdrop-blur z-20">
+        <Link href="/chat" className="p-2 rounded-full hover:bg-slate-800 transition-colors">
           <ArrowLeft size={20} className="text-white" />
         </Link>
         <div className="flex items-center gap-3 flex-1 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-700 shrink-0">
+          <Link
+            href={`/profile/${otherUser.username}`}
+            className="relative w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-700 shrink-0"
+          >
             {otherUser.avatar_url ? (
               <img src={otherUser.avatar_url} alt={otherUser.username} className="w-full h-full object-cover" />
             ) : (
               <User size={20} className="text-slate-400" />
             )}
-          </div>
+            {online && (
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
+            )}
+          </Link>
           <div className="min-w-0">
-            <Link href={`/profile/${otherUser.username}`} className="font-semibold text-white truncate hover:underline">{otherUser.full_name || "Dostiyaari User"}</Link>
-            <p className="text-xs text-slate-500 truncate">@{otherUser.username} {online ? "• Online" : ""}</p>
+            <Link
+              href={`/profile/${otherUser.username}`}
+              className="block font-semibold text-white truncate hover:underline text-sm md:text-base leading-tight"
+            >
+              {otherUser.full_name || "Dostiyaari User"}
+            </Link>
+            <p className="text-xs truncate mt-0.5">
+             {isTypingOther ? (
+                <span className="text-emerald-400 font-medium animate-pulse">typing...</span>
+              ) : online ? (
+                <span className="text-emerald-400 font-medium">online</span>
+              ) : (
+                <span className="text-slate-400">@{otherUser.username}</span>
+              )}
+            </p>
           </div>
         </div>
         <div className="relative">
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="p-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
+            className="p-2 rounded-full hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
             aria-label="More options"
           >
             <MoreVertical size={20} />
@@ -119,8 +188,15 @@ export function ConversationView({ conversationId, currentUserId, otherUser }: C
         </div>
       </header>
 
-      {/* Message List */}
-      <MessageList conversationId={conversationId} currentUserId={currentUserId} />
+      {/* Scrollable Message List (fills entire remaining height) */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900/40 via-[#080d18] to-[#080d18]">
+        <MessageList conversationId={conversationId} currentUserId={currentUserId} />
+      </div>
+
+      {/* Pinned Bottom Message Input */}
+      <div className="shrink-0">
+        <MessageInput onSend={handleSend} conversationId={conversationId} currentUserId={currentUserId} />
+      </div>
 
       {confirmBlock && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">

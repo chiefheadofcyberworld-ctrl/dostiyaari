@@ -2,6 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ConversationView } from "./ConversationView";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 type ConversationPageProps = {
   params: Promise<{ conversationId: string }>;
 };
@@ -23,37 +26,35 @@ async function getConversationData(
     return { conversation: null, otherUser: null };
   }
 
-  // Get the other member
+  // Get the other member's user_id
   const { data: otherMember } = await supabase
     .from("conversation_members")
-    .select(
-      `
-      user_id,
-      profiles!inner (
-        id,
-        username,
-        full_name,
-        avatar_url
-      )
-    `
-    )
+    .select("user_id")
     .eq("conversation_id", conversationId)
     .neq("user_id", userId)
-    .single();
+    .maybeSingle();
 
   if (!otherMember) {
     return { conversation: null, otherUser: null };
   }
 
-  const { data: conversation } = await supabase
-    .from("conversations")
-    .select("id, created_at, updated_at")
-    .eq("id", conversationId)
-    .single();
+  // Fetch other user's profile and conversation details in parallel
+  const [{ data: otherUser }, { data: conversation }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, username, full_name, avatar_url")
+      .eq("id", otherMember.user_id)
+      .maybeSingle(),
+    supabase
+      .from("conversations")
+      .select("id, created_at, updated_at")
+      .eq("id", conversationId)
+      .maybeSingle(),
+  ]);
 
   return {
     conversation,
-    otherUser: otherMember.profiles[0],
+    otherUser,
   };
 }
 

@@ -1,0 +1,3 @@
+module.exports=[34799,a=>{"use strict";var b=a.i(72131),c=a.i(50944),d=a.i(69240);a.s(["RealtimeRefresh",0,function({userId:a}){let e=(0,c.useRouter)();return(0,b.useEffect)(()=>{let b=(0,d.f)(),c=b.channel(`friendship-${a}`).on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},b=>{let c=b.new||b.old;c&&(c.sender_id===a||c.receiver_id===a)&&e.refresh()}).on("postgres_changes",{event:"*",schema:"public",table:"friendships"},b=>{let c=b.new||b.old;c&&(c.user_id===a||c.friend_id===a)&&e.refresh()}).subscribe();return()=>{b.removeChannel(c)}},[a,e]),null}])}];
+
+//# sourceMappingURL=app__components_realtime-refresh_tsx_1qy0j4prbz6xg._.js.map
