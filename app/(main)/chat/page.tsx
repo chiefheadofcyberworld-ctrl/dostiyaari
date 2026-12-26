@@ -127,7 +127,7 @@ export default async function ChatPage() {
       {/* Stitch-inspired Top Inbox Header */}
       <header className="shrink-0 flex items-center justify-between px-4 lg:px-6 py-3.5 border-b border-slate-800/80 bg-[#090e19]/90 backdrop-blur-xl sticky top-0 z-20">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-[#adc6ff] via-blue-400 to-[#c0c1ff] bg-clip-text text-transparent">
+          <h1 className="text-xl font-bold tracking-tight text-white">
             Messages
           </h1>
           {totalUnread > 0 && (
@@ -163,7 +163,7 @@ export default async function ChatPage() {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
           </span>
-          <span>Live inbox synced via Supabase Realtime</span>
+          <span>Live inbox • Connected</span>
         </div>
         <Link
           href="/discover"
