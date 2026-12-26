@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -12,19 +12,13 @@ import {
   Loader2,
   AlertCircle,
 } from "lucide-react";
-import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { GoogleAuthButton } from "@/app/_components/google-auth-button";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [captchaToken, setCaptchaToken] = useState<string | undefined>(
-    undefined
-  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const turnstileRef = useRef<TurnstileInstance>(null);
 
   const router = useRouter();
   const supabase = createClient();
@@ -40,11 +34,6 @@ export default function LoginPage() {
 
     if (loading) return;
 
-    if (!captchaToken) {
-      setError("Please complete the CAPTCHA verification first.");
-      return;
-    }
-
     setLoading(true);
     setError(null);
 
@@ -53,9 +42,6 @@ export default function LoginPage() {
         await supabase.auth.signInWithPassword({
           email: email.trim().toLowerCase(),
           password,
-          options: {
-            captchaToken,
-          },
         });
 
       if (loginError) {
@@ -74,8 +60,6 @@ export default function LoginPage() {
         "Unable to connect to the server. Please check your internet connection and try again."
       );
     } finally {
-      setCaptchaToken(undefined);
-      turnstileRef.current?.reset();
       setLoading(false);
     }
   };
@@ -194,33 +178,10 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Cloudflare Turnstile CAPTCHA */}
-            <div className="flex justify-center py-2">
-              <Turnstile
-                ref={turnstileRef}
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                options={{ theme: "dark" }}
-                onSuccess={(token) => {
-                  setCaptchaToken(token);
-                  setError(null);
-                }}
-                onError={() => {
-                  setCaptchaToken(undefined);
-                  setError(
-                    "CAPTCHA could not load. Please refresh the page and try again."
-                  );
-                }}
-                onExpire={() => {
-                  setCaptchaToken(undefined);
-                  setError("CAPTCHA expired. Please verify again.");
-                }}
-              />
-            </div>
-
             {/* Login Button */}
             <button
               type="submit"
-              disabled={loading || !captchaToken}
+              disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-xl transition-all flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
