@@ -28,6 +28,29 @@ export type ProfileData = {
 
 const initialState: UpdateProfileState = { error: null, success: false };
 
+function formatDob(dob: string | null): string {
+  if (!dob) return "Not provided";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.trim());
+  if (!match) return dob;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (
+    date.getUTCFullYear() !== y ||
+    date.getUTCMonth() !== m - 1 ||
+    date.getUTCDate() !== d
+  ) {
+    return dob;
+  }
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export function ProfileEditor({ profile }: { profile: ProfileData }) {
   const [editing, setEditing] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
@@ -181,10 +204,10 @@ export function ProfileEditor({ profile }: { profile: ProfileData }) {
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-bold text-white truncate">
-              {profile.fullName || "Dostiyaari User"}
-            </h1>
-            <p className="text-blue-400 truncate">@{profile.username || "username"}</p>
+            <h2 className="text-lg font-semibold text-white">Profile Settings</h2>
+            <p className="text-sm text-slate-400">
+              Update your photo, display name, username, and bio.
+            </p>
           </div>
 
           {!editing && (
@@ -352,7 +375,7 @@ export function ProfileEditor({ profile }: { profile: ProfileData }) {
             <Field
               icon={<Calendar size={20} />}
               label="Date of Birth"
-              value={profile.dob || "Not provided"}
+              value={formatDob(profile.dob)}
             />
             <div className="flex items-start gap-3 text-sm text-slate-500 border-t border-slate-800/60 pt-5">
               <ImageIcon size={18} className="mt-0.5 shrink-0" />
