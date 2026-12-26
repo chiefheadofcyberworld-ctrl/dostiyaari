@@ -555,7 +555,7 @@ export default async function DashboardPage() {
                           {person.full_name || "Dostiyaari User"}
                         </p>
                         <p className="text-xs text-slate-400 truncate">
-                          {person.bio || `@${person.username || "user"}`}
+                          @{person.username || "user"}
                         </p>
                       </div>
                     </Link>
