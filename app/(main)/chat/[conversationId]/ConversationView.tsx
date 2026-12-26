@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MessageList } from "../components/MessageList";
 import { MessageInput } from "../components/MessageInput";
@@ -25,7 +25,7 @@ export function ConversationView({
   currentUserId,
   otherUser,
 }: ConversationViewProps) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const { isOnline } = usePresence();
   const online = isOnline(otherUser.id);
 
@@ -40,26 +40,7 @@ export function ConversationView({
 
   useEffect(() => {
     markRead();
-    const channel = supabase
-      .channel(`read-${conversationId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const msg = payload.new as { sender_id: string };
-          if (msg.sender_id !== currentUserId) markRead();
-        }
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [conversationId, currentUserId, markRead, supabase]);
+  }, [markRead]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -115,15 +96,23 @@ export function ConversationView({
     async (content: string) => {
       if (!content.trim()) return;
 
-      const { error } = await supabase.from("messages").insert({
-        conversation_id: conversationId,
-        sender_id: currentUserId,
-        content: content.trim(),
-      });
+      const { data, error } = await supabase
+        .from("messages")
+        .insert({
+          conversation_id: conversationId,
+          sender_id: currentUserId,
+          content: content.trim(),
+        })
+        .select()
+        .single();
 
       if (error) {
         console.error("Send message error:", error);
         alert("Failed to send message. Please try again.");
+      } else if (data) {
+        window.dispatchEvent(
+          new CustomEvent("dostiyaari:message-sent", { detail: data })
+        );
       }
     },
     [conversationId, currentUserId, supabase]
@@ -188,7 +177,7 @@ export function ConversationView({
                   <span className="text-cyan-300 font-medium">online</span>
                 </>
               ) : (
-                <span className="text-slate-400">@{otherUser.username}</span>
+                <span className="text-slate-400">Offline</span>
               )}
             </p>
           </div>
