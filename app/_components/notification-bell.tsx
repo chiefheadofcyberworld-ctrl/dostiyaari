@@ -113,6 +113,7 @@ export function NotificationBell({ userId }: { userId: string }) {
       <button
         onClick={() => setOpen((v) => !v)}
         className="relative p-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
+        type="button"
         aria-label="Notifications"
       >
         <Bell size={20} />
