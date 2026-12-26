@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { User, Loader2, Check, CheckCheck, Edit, Trash2, X } from "lucide-react";
 
@@ -43,9 +43,14 @@ export function MessageList({
 }: MessageListProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
+  const readReceiptsRef = useRef(readReceiptsEnabled);
+
+  useEffect(() => {
+    readReceiptsRef.current = readReceiptsEnabled;
+  }, [readReceiptsEnabled]);
   const [editContent, setEditContent] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -172,7 +177,7 @@ export function MessageList({
           if (
             newMessage.sender_id !== currentUserId &&
             !newMessage.read_at &&
-            readReceiptsEnabled
+            readReceiptsRef.current
           ) {
             supabase
               .from("messages")
@@ -213,14 +218,33 @@ export function MessageList({
           setMessages((prev) => prev.filter((m) => m.id !== deletedMessage.id));
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (err) {
+          console.error("[realtime-messages]", status, err);
+        }
+      });
 
     return () => {
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
       }
     };
-  }, [conversationId, currentUserId, readReceiptsEnabled, supabase]);
+  }, [conversationId, currentUserId, supabase]);
+
+  useEffect(() => {
+    const handleMessageSent = (event: Event) => {
+      const msg = (event as CustomEvent<Message>).detail;
+      if (!msg || msg.conversation_id !== conversationId) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev;
+        return [...prev, msg];
+      });
+    };
+    window.addEventListener("dostiyaari:message-sent", handleMessageSent);
+    return () => {
+      window.removeEventListener("dostiyaari:message-sent", handleMessageSent);
+    };
+  }, [conversationId]);
 
   const startEdit = (message: Message) => {
     setEditingId(message.id);
