@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
@@ -19,7 +19,7 @@ export function NotificationBell({ userId }: { userId: string }) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const supabase = useRef(createClient()).current;
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -67,7 +67,11 @@ export function NotificationBell({ userId }: { userId: string }) {
         { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` },
         () => load()
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (err) {
+          console.error("[realtime-notifications]", status, err);
+        }
+      });
     return () => {
       supabase.removeChannel(channel);
     };
