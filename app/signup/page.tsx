@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Mail, Lock, UserPlus, ArrowLeft, Loader2, AlertCircle } from "lucide-react";
-import { Turnstile } from "@marsidev/react-turnstile";
 import { GoogleAuthButton } from "@/app/_components/google-auth-button";
 
 const ALLOWED_DOMAINS = [
@@ -21,7 +20,6 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -31,12 +29,6 @@ export default function SignupPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-
-    if (!captchaToken) {
-      setError("Chief, kripya pehle CAPTCHA verify karein (Checkbox tick karein).");
-      setLoading(false);
-      return;
-    }
 
     const emailDomain = email.split("@")[1]?.toLowerCase();
 
@@ -63,7 +55,6 @@ export default function SignupPage() {
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
-        captchaToken: captchaToken,
       },
     });
 
@@ -176,17 +167,6 @@ export default function SignupPage() {
                   placeholder="••••••••"
                 />
               </div>
-            </div>
-
-            {/* Cloudflare Turnstile CAPTCHA Widget */}
-            <div className="flex justify-center py-2">
-              <Turnstile
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                options={{ theme: "dark" }}
-                onSuccess={(token) => setCaptchaToken(token)}
-                onError={() => setError("CAPTCHA load nahi ho paya. Kripya page refresh karein.")}
-                onExpire={() => setCaptchaToken(undefined)}
-              />
             </div>
 
             <button
